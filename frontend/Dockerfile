@@ -5,7 +5,9 @@ WORKDIR /app
 
 # Copiar dependencias primero (cache de capas)
 COPY package*.json ./
-RUN npm ci
+
+# Usar npm install en vez de npm ci para evitar conflictos de lockfile
+RUN npm install
 
 # Copiar el código fuente
 COPY . .
@@ -26,9 +28,11 @@ FROM nginx:alpine
 # Copiar el build al servidor Nginx
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Copiar configuración personalizada de Nginx
+# Copiar script de entrada que inyecta $PORT dinámicamente
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker-entrypoint.sh /docker-entrypoint.sh
+RUN chmod +x /docker-entrypoint.sh
 
-EXPOSE 80
+EXPOSE 8080
 
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["/docker-entrypoint.sh"]
