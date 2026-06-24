@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgis/postgis:15-3.3
+    container_name: geoportal_db
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-geoportal}
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    # Puerto NO expuesto públicamente (solo acceso interno)
+
+  geoserver:
+    image: docker.osgeo.org/geoserver:2.24.1
+    container_name: geoportal_geoserver
+    depends_on:
+      - db
+    environment:
+      - GEOSERVER_ADMIN_PASSWORD=${GEOSERVER_ADMIN_PASSWORD}
+      - GEOSERVER_ADMIN_USER=${GEOSERVER_ADMIN_USER:-admin}
+      - CORS_ENABLED=true
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-*}
+      - CORS_ALLOWED_METHODS=GET,POST,PUT,DELETE,OPTIONS
+      - CORS_ALLOWED_HEADERS=*
+    ports:
+      - "8080:8080"
+    volumes:
+      - geoserver_data:/opt/geoserver_data/
+    restart: unless-stopped
+
+  geonetwork:
+    image: geonetwork:4.2.2
+    container_name: geoportal_geonetwork
+    ports:
+      - "8081:8080"
+    volumes:
+      - geonetwork_data:/var/lib/tomcat/webapps/geonetwork/WEB-INF/data
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - VITE_GEOSERVER_URL=${VITE_GEOSERVER_URL}
+        - VITE_GEONETWORK_URL=${VITE_GEONETWORK_URL}
+    container_name: geoportal_frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - geoserver
+      - geonetwork
+    restart: unless-stopped
+
+volumes:
+  pg_data:
+  geoserver_data:
+  geonetwork_data:
